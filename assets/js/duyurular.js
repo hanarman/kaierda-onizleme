@@ -10,6 +10,7 @@ window.KAIERDA_DUYURULAR = [
     id: 'finansman',
     tarih: '2026-12-10',
     etiket: 'Kampanya',
+    kampanya: true,
     baslik: 'Robotik dönüşüm için 6 ay ödemesiz, 36 ay vade, %0 faiz',
     ozet: 'Kaynak robotu ve kaynak sistemi yatırımlarınızı bütçenizi zorlamadan planlayın. Koşullar ve keşif için bize ulaşın.',
     govde: '<p>Kaierda endüstriyel ve işbirlikçi kaynak sistemlerinde finansman seçeneği sunuyoruz: <b>6 ay ödemesiz</b>, <b>36 ay vade</b> ve <b>%0 faiz</b>.</p><p>Kampanya koşulları ve uygunluk için 0232 999 01 29 · 0535 830 40 22 numaralarından ya da toplantı planlayıcıdan bize ulaşabilirsiniz.</p>'

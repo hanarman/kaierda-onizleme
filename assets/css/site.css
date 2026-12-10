@@ -661,3 +661,36 @@ table.spec td:first-child { padding-left: 10px; color: var(--red); }
 .split > *, .reel > *, .fam > *, .cards > * { min-width: 0; }
 @media (max-width: 760px) { .sheet .wrap { padding-left: calc(var(--gut) + 16px); padding-right: calc(var(--gut) + 16px); } }
 @media (max-width: 640px) { .mapc { aspect-ratio: 4 / 5; } .mapc .pin { top: 36%; } }
+
+/* =====================================================================
+   Dil seçimi (TR / EN)
+   ===================================================================== */
+.lang { display: inline-flex; align-items: center; gap: 6px; height: 36px; padding: 0 12px; border: 1px solid var(--line2); border-radius: 999px; font-family: var(--mono); font-size: 12px; letter-spacing: .12em; color: var(--soft); transition: border-color .2s, color .2s; }
+.lang:hover { border-color: var(--ink); color: var(--ink); }
+.lang svg { flex: none; }
+.lang .on { color: var(--ink); font-weight: 700; }
+.lang .sep { opacity: .5; }
+.mnav .mlang { margin-top: 24px; }
+.mnav .mlang .lang { height: 44px; padding: 0 16px; font-size: 13px; }
+@media (max-width: 1080px) { .hdr .lang { margin-left: auto; height: 40px; } .hdr .burger { margin-left: 10px; } }
+@media (max-width: 380px) { .hdr .lang svg { display: none; } }
+html[lang=en] .hud[data-arc="1"] .st em::after { content: 'ARC ON'; }
+html[lang=en] .hud[data-arc="0"] .st em::after { content: 'READY'; }
+html[lang=en] .hud .mode::after { content: 'MANUAL'; }
+html[lang=en] .hud[data-mode="auto"] .mode::after { content: 'AUTO'; }
+
+/* 04 bandı: video üstünde okunur metin paneli */
+.band-panel { max-width: 640px; background: rgba(8, 11, 17, .78); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border: 1px solid rgba(255, 255, 255, .12); border-left: 4px solid var(--red); padding: clamp(24px, 3vw, 40px); }
+.band-panel .lead { color: #E6E9EE; }
+.band-panel .sh { margin-bottom: 16px; }
+@media (max-width: 640px) { .band-panel { padding: 22px 20px; } }
+html[lang=en] .hero h1.display { font-size: clamp(40px, 4.6vw, 68px); }
+@media (max-width: 1320px) { .hdr .tel { display: none; } }
+.burger { flex: none; }
+.promo > *, .promo .offers > div { min-width: 0; }
+@media (max-width: 520px) {
+  .promo .offers span { letter-spacing: .08em; font-size: 11px; display: block; white-space: normal; }
+  .promo .offers b { font-size: 28px; }
+  .promo .btn { width: 100%; justify-content: center; }
+}
+@media (max-width: 380px) { .brand img { height: 30px; width: auto; } .hdr .in { gap: 12px; } .hdr .lang { padding: 0 10px; } }

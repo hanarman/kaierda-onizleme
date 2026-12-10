@@ -1,10 +1,17 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://kaierda.com.tr/</loc><lastmod>2026-12-10</lastmod></url>
-  <url><loc>https://kaierda.com.tr/urunler.html</loc><lastmod>2026-12-10</lastmod></url>
-  <url><loc>https://kaierda.com.tr/cozumler.html</loc><lastmod>2026-12-10</lastmod></url>
-  <url><loc>https://kaierda.com.tr/medya.html</loc><lastmod>2026-12-10</lastmod></url>
-  <url><loc>https://kaierda.com.tr/duyurular.html</loc><lastmod>2026-12-10</lastmod></url>
-  <url><loc>https://kaierda.com.tr/iletisim.html</loc><lastmod>2026-12-10</lastmod></url>
-  <url><loc>https://kaierda.com.tr/kvkk.html</loc><lastmod>2026-12-10</lastmod></url>
+  <url><loc>https://kaierda.com.tr/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://kaierda.com.tr/en/</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://kaierda.com.tr/urunler.html</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://kaierda.com.tr/en/urunler.html</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://kaierda.com.tr/cozumler.html</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://kaierda.com.tr/en/cozumler.html</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://kaierda.com.tr/medya.html</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://kaierda.com.tr/en/medya.html</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://kaierda.com.tr/duyurular.html</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://kaierda.com.tr/en/duyurular.html</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://kaierda.com.tr/iletisim.html</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://kaierda.com.tr/en/iletisim.html</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://kaierda.com.tr/kvkk.html</loc><lastmod>2026-12-11</lastmod></url>
+  <url><loc>https://kaierda.com.tr/en/kvkk.html</loc><lastmod>2026-12-11</lastmod></url>
 </urlset>

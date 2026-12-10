@@ -4,14 +4,19 @@
   var AYAR = window.KAIERDA_AYAR || {};
   var $ = function (s, r) { return (r || document).querySelector(s); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
-  var AYLAR = ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
-  var GUNLER = ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
+  var EN = document.documentElement.lang === 'en';
+  function T(tr, en) { return EN ? en : tr; }
+  var KOK = window.KAIERDA_KOK || '';
+  function kok(u) { return /^(https?:)?\/\//.test(u) || u.charAt(0) === '/' ? u : KOK + u; }
+  var AYLAR = EN ? ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'] : ['Ocak', 'Şubat', 'Mart', 'Nisan', 'Mayıs', 'Haziran', 'Temmuz', 'Ağustos', 'Eylül', 'Ekim', 'Kasım', 'Aralık'];
+  var GUNLER = EN ? ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'] : ['Pazar', 'Pazartesi', 'Salı', 'Çarşamba', 'Perşembe', 'Cuma', 'Cumartesi'];
   var ARROW = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12h14M13 6l6 6-6 6"/></svg>';
   var CAL = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="1"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>';
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
   function pad(n) { return (n < 10 ? '0' : '') + n; }
   function ymd(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function trTarih(s) { var p = s.split('-'); return parseInt(p[2], 10) + ' ' + AYLAR[parseInt(p[1], 10) - 1] + ' ' + p[0]; }
+  function telIntl(x) { return EN ? '+90 ' + String(x).replace(/^0/, '') : x; }
 
   /* ---------- Başlık, menü ---------- */
   var hdr = $('.hdr');
@@ -42,7 +47,7 @@
     var pre = el.getAttribute('data-pre') || '', done = false;
     function run() {
       if (done) return; done = true; var t0 = performance.now();
-      (function f(t) { var k = Math.min(1, (t - t0) / 1400); k = 1 - Math.pow(1 - k, 3); el.textContent = pre + (end * k).toFixed(dec).replace('.', ','); if (k < 1) requestAnimationFrame(f); })(t0);
+      (function f(t) { var k = Math.min(1, (t - t0) / 1400); k = 1 - Math.pow(1 - k, 3); el.textContent = pre + (EN ? (end * k).toFixed(dec) : (end * k).toFixed(dec).replace('.', ',')); if (k < 1) requestAnimationFrame(f); })(t0);
     }
     if ('IntersectionObserver' in window) new IntersectionObserver(function (en, o) { if (en[0].isIntersecting) { run(); o.disconnect(); } }).observe(el); else run();
   });
@@ -81,18 +86,18 @@
 
   /* ---------- Gönderim ---------- */
   function gonder(veri) {
-    veri.kaynak = location.href; veri.zaman = new Date().toISOString();
+    veri.kaynak = location.href; veri.zaman = new Date().toISOString(); veri.dil = EN ? 'en' : 'tr';
     var oniz = !AYAR.endpoint || (AYAR.onizlemeAlanlari || []).some(function (a) { return location.hostname.slice(-a.length) === a; }) || location.protocol === 'file:';
     if (oniz) {
       if (window.console) console.info('[Kaierda] Önizleme modu – gönderilecek veri:', veri);
       return new Promise(function (res) { setTimeout(function () { res({ ok: true, onizleme: true }); }, 700); });
     }
-    return fetch(AYAR.endpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(veri) })
-      .then(function (r) { return r.text().then(function (t) { var j = {}; try { j = JSON.parse(t); } catch (_) {} if (!r.ok || j.ok !== true) { var e = new Error(j.hata || 'Gönderilemedi'); e.kod = r.status; e.hata = j.hata; throw e; } return { ok: true, sonuc: j }; }); });
+    return fetch(kok(AYAR.endpoint), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(veri) })
+      .then(function (r) { return r.text().then(function (t) { var j = {}; try { j = JSON.parse(t); } catch (_) {} if (!r.ok || j.ok !== true) { var e = new Error(j.hata || T('Gönderilemedi', 'Could not send')); e.kod = r.status; e.hata = j.hata; throw e; } return { ok: true, sonuc: j }; }); });
   }
   function formVeri(f) { var o = {}; $$('input, select, textarea', f).forEach(function (el) { if (!el.name) return; if (el.type === 'checkbox') o[el.name] = el.checked; else if (el.type === 'radio') { if (el.checked) o[el.name] = el.value; } else o[el.name] = el.value.trim(); }); return o; }
   function mesaj(el, tur, html) { el.className = 'fmsg ' + tur; el.innerHTML = html; }
-  var onizNot = ' <span style="opacity:.7">(Önizleme: form henüz e-posta altyapısına bağlı değil.)</span>';
+  var onizNot = ' <span style="opacity:.7">' + T('(Önizleme: form henüz e-posta altyapısına bağlı değil.)', '(Preview: this form is not connected to email yet.)') + '</span>';
 
   $$('form[data-form]').forEach(function (f) {
     f.addEventListener('submit', function (e) {
@@ -101,35 +106,35 @@
       if (!f.checkValidity()) { f.reportValidity(); return; }
       if (f.website && f.website.value) return; // bot tuzağı
       var veri = formVeri(f); veri.tur = f.getAttribute('data-form');
-      btn.disabled = true; var eski = btn.innerHTML; btn.innerHTML = 'Gönderiliyor…';
+      btn.disabled = true; var eski = btn.innerHTML; btn.innerHTML = T('Gönderiliyor…', 'Sending…');
       gonder(veri).then(function (r) {
-        mesaj(m, 'ok', (veri.tur === 'bulten' ? 'Kaydınız alındı. Bilgilendirmelerimiz e-posta adresinize gelecek.' : 'Mesajınız alındı. En geç bir iş günü içinde dönüş yapacağız.') + (r.onizleme ? onizNot : ''));
+        mesaj(m, 'ok', (veri.tur === 'bulten' ? T('Kaydınız alındı. Bilgilendirmelerimiz e-posta adresinize gelecek.', 'You’re subscribed. Our updates will arrive in your inbox.') : T('Mesajınız alındı. En geç bir iş günü içinde dönüş yapacağız.', 'Message received. We’ll get back to you within one business day.')) + (r.onizleme ? onizNot : ''));
         f.reset();
       }).catch(function () {
-        mesaj(m, 'err', 'Gönderim sırasında bir sorun oluştu. Lütfen <a href="mailto:' + esc(AYAR.eposta) + '">' + esc(AYAR.eposta) + '</a> adresine yazın ya da ' + esc(AYAR.telefon) + ' numarasını arayın.');
+        mesaj(m, 'err', T('Gönderim sırasında bir sorun oluştu. Lütfen <a href="mailto:' + esc(AYAR.eposta) + '">' + esc(AYAR.eposta) + '</a> adresine yazın ya da ' + esc(AYAR.telefon) + ' numarasını arayın.', 'Something went wrong. Please email <a href="mailto:' + esc(AYAR.eposta) + '">' + esc(AYAR.eposta) + '</a> or call ' + esc(telIntl(AYAR.telefon)) + '.'));
       }).then(function () { btn.disabled = false; btn.innerHTML = eski; });
     });
   });
 
   /* ---------- Duyurular ---------- */
   var DUY = (window.KAIERDA_DUYURULAR || []).slice().sort(function (a, b) { return a.tarih < b.tarih ? 1 : -1; });
-  if (AYAR.kampanya === false) DUY = DUY.filter(function (d) { return d.etiket !== 'Kampanya'; });
+  if (AYAR.kampanya === false) DUY = DUY.filter(function (d) { return !d.kampanya && d.etiket !== 'Kampanya'; });
   $$('[data-news]').forEach(function (box) {
     var n = parseInt(box.getAttribute('data-news'), 10) || 99, list = box.classList.contains('list');
     function render(f) {
-      var arr = DUY.filter(function (d) { return !f || f === 'Tümü' || d.etiket === f; }).slice(0, n);
+      var arr = DUY.filter(function (d) { return !f || f === T('Tümü', 'All') || d.etiket === f; }).slice(0, n);
       box.innerHTML = arr.map(function (d) {
         var href = list ? (d.link || '#d-' + d.id) : 'duyurular.html#d-' + d.id;
         return '<article class="ncard rv in" id="' + (list ? 'd-' + esc(d.id) : '') + '"><div class="top"><span class="tg">' + esc(d.etiket) + '</span><time datetime="' + esc(d.tarih) + '">' + trTarih(d.tarih) + '</time></div>' +
           '<div><h3>' + esc(d.baslik) + '</h3>' + (list && d.govde ? '<div class="muted" style="margin-top:10px;font-size:15.5px">' + d.govde + '</div>' : '') + '</div>' +
           (list ? '' : '<p>' + esc(d.ozet) + '</p>') +
-          (list ? (d.link ? '<a class="link" href="' + esc(d.link) + '">İncele ' + ARROW + '</a>' : '') : '<a class="link" href="' + esc(href) + '">Devamını oku ' + ARROW + '</a>') + '</article>';
-      }).join('') || '<p class="muted">Bu başlıkta henüz duyuru yok.</p>';
+          (list ? (d.link ? '<a class="link" href="' + esc(d.link) + '">' + T('İncele', 'Explore') + ' ' + ARROW + '</a>' : '') : '<a class="link" href="' + esc(href) + '">' + T('Devamını oku', 'Read more') + ' ' + ARROW + '</a>') + '</article>';
+      }).join('') || '<p class="muted">' + T('Bu başlıkta henüz duyuru yok.', 'No news in this category yet.') + '</p>';
     }
     render();
     var flt = $('[data-news-filter]');
     if (flt && list) {
-      var tags = ['Tümü'].concat(DUY.map(function (d) { return d.etiket; }).filter(function (v, i, a) { return a.indexOf(v) === i; }));
+      var tags = [T('Tümü', 'All')].concat(DUY.map(function (d) { return d.etiket; }).filter(function (v, i, a) { return a.indexOf(v) === i; }));
       flt.innerHTML = tags.map(function (t, i) { return '<button class="tab" role="tab" aria-selected="' + (i ? 'false' : 'true') + '">' + esc(t) + '</button>'; }).join('');
       $$('.tab', flt).forEach(function (b) { b.addEventListener('click', function () { $$('.tab', flt).forEach(function (x) { x.setAttribute('aria-selected', 'false'); }); b.setAttribute('aria-selected', 'true'); render(b.textContent); }); });
     }
@@ -142,11 +147,11 @@
   var KATAD = { endustriyel: 'Endüstriyel robotlar', isbirlikci: 'İşbirlikçi robotlar', kaynak: 'Kaynak makineleri', kontrol: 'Kontrol', sistem: 'Hazır sistemler' };
   if (grid) {
     grid.innerHTML = URUN.map(function (u) {
-      return '<article class="card prod rv in" data-kat="' + u.kat + '" data-id="' + u.id + '" tabindex="0" role="button" aria-label="' + esc(u.ad) + ' ayrıntıları">' +
-        '<div class="ph"><img loading="lazy" src="assets/img/' + u.img + '.webp" alt="' + esc(u.ad) + '"></div>' +
+      return '<article class="card prod rv in" data-kat="' + u.kat + '" data-id="' + u.id + '" tabindex="0" role="button" aria-label="' + esc(u.ad) + T(' ayrıntıları', ' details') + '">' +
+        '<div class="ph"><img loading="lazy" src="' + KOK + 'assets/img/' + u.img + '.webp" alt="' + esc(u.ad) + '"></div>' +
         '<div class="bd"><p class="fam-t">' + esc(u.aile) + '</p><h3>' + esc(u.ad) + '</h3><p>' + esc(u.ozet) + '</p>' +
         '<div class="ks">' + u.k.map(function (k) { return '<div><b>' + esc(k[0]) + '</b><span>' + esc(k[1]) + '</span></div>'; }).join('') + '</div>' +
-        '<div class="cmp"><span class="link">Teknik ayrıntılar ' + ARROW + '</span></div></div></article>';
+        '<div class="cmp"><span class="link">' + T('Teknik ayrıntılar', 'Technical details') + ' ' + ARROW + '</span></div></div></article>';
     }).join('');
     var tabs = $$('.tabs .tab');
     function filt(k) {
@@ -165,13 +170,13 @@
   function openProd(id) {
     var u = URUN.filter(function (x) { return x.id === id; })[0]; if (!u || !dlg) return;
     lastFocus = document.activeElement;
-    var ax = u.eksen ? '<table class="spec"><thead><tr><th>Eksen</th><th>Hareket aralığı</th><th>Maks. hız</th></tr></thead><tbody>' + u.eksen.map(function (e, i) { return '<tr><td>A' + (i + 1) + '</td><td>' + esc(e[0]) + '</td><td>' + esc(e[1]) + '</td></tr>'; }).join('') + '</tbody></table>' : '';
-    var tb = u.tablo ? '<table class="spec"><thead><tr><th>Model</th><th>Kapasite</th><th>Ağırlık</th><th>Boyut (mm)</th></tr></thead><tbody>' + u.tablo.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' : '';
+    var ax = u.eksen ? '<table class="spec"><thead><tr><th>' + T('Eksen', 'Axis') + '</th><th>' + T('Hareket aralığı', 'Range of motion') + '</th><th>' + T('Maks. hız', 'Max. speed') + '</th></tr></thead><tbody>' + u.eksen.map(function (e, i) { return '<tr><td>A' + (i + 1) + '</td><td>' + esc(e[0]) + '</td><td>' + esc(e[1]) + '</td></tr>'; }).join('') + '</tbody></table>' : '';
+    var tb = u.tablo ? '<table class="spec"><thead><tr><th>Model</th><th>' + T('Kapasite', 'Capacity') + '</th><th>' + T('Ağırlık', 'Weight') + '</th><th>' + T('Boyut (mm)', 'Size (mm)') + '</th></tr></thead><tbody>' + u.tablo.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' : '';
     $('.box', dlg).innerHTML = '<button class="x" aria-label="Kapat">×</button><div class="in">' +
-      '<div class="media' + (u.dw ? '' : ' one') + '"><img src="assets/img/' + u.img + '.webp" alt="' + esc(u.ad) + ' görseli">' + (u.dw ? '<img class="dw" src="assets/img/' + u.dw + '.webp" alt="' + esc(u.ad) + ' çalışma alanı teknik çizimi">' : '') + '</div>' +
+      '<div class="media' + (u.dw ? '' : ' one') + '"><img src="' + KOK + 'assets/img/' + u.img + '.webp" alt="' + esc(u.ad) + '">' + (u.dw ? '<img class="dw" src="' + KOK + 'assets/img/' + u.dw + '.webp" alt="' + esc(u.ad) + T(' çalışma alanı teknik çizimi', ' work envelope drawing') + '">' : '') + '</div>' +
       '<div class="info"><p class="kicker"><span class="dot"></span>' + esc(u.aile) + '</p><h2 id="pdlgT">' + esc(u.ad) + '</h2><p>' + esc(u.ozet) + '</p>' +
       '<div class="k3">' + u.k.map(function (k) { return '<div><b>' + esc(k[0]) + '</b><span>' + esc(k[1]) + '</span></div>'; }).join('') + '</div>' + ax + tb +
-      '<p class="note">' + esc(u.not || '') + '</p><div class="acts"><a class="btn" href="iletisim.html?urun=' + encodeURIComponent(u.ad) + '#toplanti">' + CAL + 'Bu ürün için toplantı planla</a><a class="btn ghost" href="iletisim.html?urun=' + encodeURIComponent(u.ad) + '#form">Teklif iste</a></div></div></div>';
+      '<p class="note">' + esc(u.not || '') + '</p><div class="acts"><a class="btn" href="iletisim.html?urun=' + encodeURIComponent(u.ad) + '#toplanti">' + CAL + T('Bu ürün için toplantı planla', 'Book a meeting about this product') + '</a><a class="btn ghost" href="iletisim.html?urun=' + encodeURIComponent(u.ad) + '#form">' + T('Teklif iste', 'Request a quote') + '</a></div></div></div>';
     dlg.classList.add('on'); dlg.setAttribute('aria-hidden', 'false');
     $('.x', dlg).addEventListener('click', closeDlg); $('.x', dlg).focus();
   }
@@ -185,15 +190,15 @@
   /* ---------- Toplantı planlayıcı ---------- */
   var bk = $('#booking');
   if (bk) {
-    var T = AYAR.toplanti || {}, saatler = T.saatler || ['10:00', '11:00', '14:00', '15:00'];
-    var simdi = new Date(), ilk = new Date(simdi.getTime() + (T.enErkenSaatSonra || 18) * 3600e3);
-    var son = new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate() + (T.kacGunIleri || 45));
+    var TP = AYAR.toplanti || {}, saatler = TP.saatler || ['10:00', '11:00', '14:00', '15:00'];
+    var simdi = new Date(), ilk = new Date(simdi.getTime() + (TP.enErkenSaatSonra || 18) * 3600e3);
+    var son = new Date(simdi.getFullYear(), simdi.getMonth(), simdi.getDate() + (TP.kacGunIleri || 45));
     var ay = new Date(ilk.getFullYear(), ilk.getMonth(), 1), secGun = null, secSaat = null, dolu = {};
     var calG = $('.grid7', bk), calT = $('.ch b', bk), slotBox = $('.slots', bk), slotT = $('#slotT'), sumEl = $('.bsum', bk);
     function gunUygun(d) {
       if (d < new Date(ilk.getFullYear(), ilk.getMonth(), ilk.getDate()) || d > son) return false;
-      if (!T.haftaSonu && (d.getDay() === 0 || d.getDay() === 6)) return false;
-      if ((T.tatiller || []).indexOf(ymd(d)) >= 0) return false;
+      if (!TP.haftaSonu && (d.getDay() === 0 || d.getDay() === 6)) return false;
+      if ((TP.tatiller || []).indexOf(ymd(d)) >= 0) return false;
       return saatler.some(function (s) { return saatUygun(d, s); });
     }
     function saatUygun(d, s) {
@@ -203,7 +208,7 @@
     }
     function cizTakvim() {
       calT.textContent = AYLAR[ay.getMonth()] + ' ' + ay.getFullYear();
-      var html = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map(function (g) { return '<div class="dn">' + g + '</div>'; }).join('');
+      var html = (EN ? ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'] : ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz']).map(function (g) { return '<div class="dn">' + g + '</div>'; }).join('');
       var off = (ay.getDay() + 6) % 7, gs = new Date(ay.getFullYear(), ay.getMonth() + 1, 0).getDate();
       for (var i = 0; i < off; i++) html += '<span></span>';
       var bugun = ymd(simdi);
@@ -220,12 +225,12 @@
       cizSaat();
       if (!AYAR.musaitlikEndpoint) return;
       slotBox.setAttribute('aria-busy', 'true');
-      fetch(AYAR.musaitlikEndpoint + (AYAR.musaitlikEndpoint.indexOf('?') < 0 ? '?' : '&') + 'islem=musaitlik&tarih=' + k)
+      fetch(kok(AYAR.musaitlikEndpoint) + (AYAR.musaitlikEndpoint.indexOf('?') < 0 ? '?' : '&') + 'islem=musaitlik&tarih=' + k)
         .then(function (r) { return r.json(); }).then(function (j) { dolu[k] = j.dolu || []; cizSaat(); })
         .catch(function () {}).then(function () { slotBox.removeAttribute('aria-busy'); });
     }
     function cizSaat() {
-      if (!secGun) { slotT.textContent = 'Önce bir gün seçin'; slotBox.innerHTML = ''; ozet(); return; }
+      if (!secGun) { slotT.textContent = T('Önce bir gün seçin', 'Select a day first'); slotBox.innerHTML = ''; ozet(); return; }
       var p = secGun.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]);
       slotT.textContent = trTarih(secGun) + ', ' + GUNLER[d.getDay()];
       slotBox.innerHTML = saatler.map(function (s) { return '<button type="button" class="slot' + (s === secSaat ? ' sel' : '') + '" data-s="' + s + '"' + (saatUygun(d, s) ? '' : ' disabled') + '>' + s + '</button>'; }).join('');
@@ -234,8 +239,8 @@
     }
     function turAd() { var r = $('input[name=tip]:checked', bk); return r ? r.getAttribute('data-ad') : ''; }
     function ozet() {
-      if (secGun && secSaat) { var p = secGun.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]); sumEl.innerHTML = CAL + '<span><b>' + trTarih(secGun) + ' ' + GUNLER[d.getDay()] + ', ' + secSaat + '</b> · ' + (T.sureDakika || 45) + ' dk · ' + esc(turAd()) + '</span>'; }
-      else sumEl.innerHTML = CAL + '<span>Takvimden gün ve saat seçin</span>';
+      if (secGun && secSaat) { var p = secGun.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]); sumEl.innerHTML = CAL + '<span><b>' + trTarih(secGun) + ' ' + GUNLER[d.getDay()] + ', ' + secSaat + '</b> · ' + (TP.sureDakika || 45) + ' dk · ' + esc(turAd()) + '</span>'; }
+      else sumEl.innerHTML = CAL + '<span>' + T('Takvimden gün ve saat seçin', 'Pick a day and time from the calendar') + '</span>';
     }
     $('.prev', bk).addEventListener('click', function () { ay = new Date(ay.getFullYear(), ay.getMonth() - 1, 1); cizTakvim(); });
     $('.next', bk).addEventListener('click', function () { ay = new Date(ay.getFullYear(), ay.getMonth() + 1, 1); cizTakvim(); });
@@ -248,16 +253,16 @@
     bf.addEventListener('submit', function (e) {
       e.preventDefault();
       var m = $('.fmsg', bf), btn = $('button[type=submit]', bf);
-      if (!secGun || !secSaat) { mesaj(m, 'err', 'Lütfen takvimden gün ve saat seçin.'); sumEl.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+      if (!secGun || !secSaat) { mesaj(m, 'err', T('Lütfen takvimden gün ve saat seçin.', 'Please pick a day and time from the calendar.')); sumEl.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
       if (!bf.checkValidity()) { bf.reportValidity(); return; }
       if (bf.website && bf.website.value) return;
-      var veri = formVeri(bf); veri.tur = 'toplanti'; veri.tip = turAd(); veri.tipKod = ($('input[name=tip]:checked', bk) || {}).value || ''; veri.tarih = secGun; veri.saat = secSaat; veri.sureDakika = T.sureDakika || 45; veri.saatDilimi = 'Europe/Istanbul';
-      btn.disabled = true; var eski = btn.innerHTML; btn.innerHTML = 'Gönderiliyor…';
+      var veri = formVeri(bf); veri.tur = 'toplanti'; veri.tip = turAd(); veri.tipKod = ($('input[name=tip]:checked', bk) || {}).value || ''; veri.tarih = secGun; veri.saat = secSaat; veri.sureDakika = TP.sureDakika || 45; veri.saatDilimi = 'Europe/Istanbul';
+      btn.disabled = true; var eski = btn.innerHTML; btn.innerHTML = T('Gönderiliyor…', 'Sending…');
       gonder(veri).then(function (r) { bitti(veri, r.onizleme); })
         .catch(function (er) {
           if (er && er.kod === 409) { (dolu[secGun] = dolu[secGun] || []).push(secSaat); secSaat = null; cizSaat(); mesaj(m, 'err', esc(er.hata) + '.'); return; }
           if (er && er.kod === 422 && er.hata) { mesaj(m, 'err', esc(er.hata) + '.'); return; }
-          mesaj(m, 'err', 'Talep gönderilemedi. Lütfen ' + esc(AYAR.telefon) + ' numarasını arayın ya da <a href="mailto:' + esc(AYAR.eposta) + '">' + esc(AYAR.eposta) + '</a> adresine yazın.'); })
+          mesaj(m, 'err', T('Talep gönderilemedi. Lütfen ' + esc(AYAR.telefon) + ' numarasını arayın ya da <a href="mailto:' + esc(AYAR.eposta) + '">' + esc(AYAR.eposta) + '</a> adresine yazın.', 'The request could not be sent. Please call ' + esc(telIntl(AYAR.telefon)) + ' or email <a href="mailto:' + esc(AYAR.eposta) + '">' + esc(AYAR.eposta) + '</a>.')); })
         .then(function () { btn.disabled = false; btn.innerHTML = eski; });
     });
     function bitti(v, oniz) {
@@ -265,19 +270,19 @@
       // Türkiye UTC+3 (yaz saati uygulanmıyor)
       var bas = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], +q[0] - 3, +q[1])), bit = new Date(bas.getTime() + v.sureDakika * 60e3);
       function z(d) { return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
-      var baslik = 'Kaierda Türkiye · ' + v.tip, yer = v.tip.indexOf('Online') === 0 ? 'Online (bağlantı e-postayla iletilecek)' : (v.tip.indexOf('Showroom') === 0 ? AYAR.adres : (v.firma || 'Firma adresi'));
-      var aciklama = 'Konu: ' + (v.ilgi || 'Genel görüşme') + '\\nİletişim: ' + AYAR.telefon + ' · ' + AYAR.mobil + ' · ' + AYAR.eposta;
+      var baslik = 'Kaierda Türkiye · ' + v.tip, yer = v.tipKod === 'online' ? T('Online (bağlantı e-postayla iletilecek)', 'Online (link to follow by email)') : (v.tipKod === 'demo' ? AYAR.adres : (v.firma || T('Firma adresi', 'Company address')));
+      var aciklama = T('Konu: ', 'Topic: ') + (v.ilgi || T('Genel görüşme', 'General meeting')) + T('\\nİletişim: ', '\\nContact: ') + AYAR.telefon + ' · ' + AYAR.mobil + ' · ' + AYAR.eposta;
       var ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Kaierda Turkiye//Toplanti//TR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
         'UID:' + Date.now() + '@kaierda.com.tr', 'DTSTAMP:' + z(new Date()), 'DTSTART:' + z(bas), 'DTEND:' + z(bit), 'SUMMARY:' + baslik, 'LOCATION:' + yer.replace(/,/g, '\\,'),
-        'DESCRIPTION:' + aciklama, 'ORGANIZER;CN=Kaierda Türkiye:mailto:' + AYAR.eposta, 'STATUS:TENTATIVE', 'BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', 'DESCRIPTION:Kaierda görüşmesi', 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+        'DESCRIPTION:' + aciklama, 'ORGANIZER;CN=Kaierda Türkiye:mailto:' + AYAR.eposta, 'STATUS:TENTATIVE', 'BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', 'DESCRIPTION:' + T('Kaierda görüşmesi', 'Kaierda meeting'), 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
       var icsUrl = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
       var gUrl = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(baslik) + '&dates=' + z(bas) + '/' + z(bit) + '&details=' + encodeURIComponent(aciklama.replace(/\\n/g, '\n')) + '&location=' + encodeURIComponent(yer) + '&ctz=Europe/Istanbul';
       var oUrl = 'https://outlook.office.com/calendar/0/deeplink/compose?subject=' + encodeURIComponent(baslik) + '&startdt=' + bas.toISOString() + '&enddt=' + bit.toISOString() + '&body=' + encodeURIComponent(aciklama.replace(/\\n/g, '\n')) + '&location=' + encodeURIComponent(yer);
       var d = new Date(+p[0], +p[1] - 1, +p[2]);
       $('.book .r', document).innerHTML = '<div class="bdone"><div class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' +
-        '<p class="kicker"><span class="dot"></span>Talebiniz alındı</p><h3 class="h3" style="margin:12px 0 10px">' + trTarih(v.tarih) + ' ' + GUNLER[d.getDay()] + ', ' + v.saat + '</h3>' +
-        '<p class="muted">' + esc(v.tip) + ' · ' + v.sureDakika + ' dakika. Onay ve takvim daveti <b style="color:var(--ink)">' + esc(v.eposta) + '</b> adresine gönderilecek. Ekibimiz gerekirse sizi arayarak saati teyit eder.' + (oniz ? onizNot : '') + '</p>' +
-        '<div class="acts"><a class="btn sm" href="' + icsUrl + '" download="kaierda-toplanti.ics">' + CAL + 'Takvime ekle (.ics)</a><a class="btn sm ghost" target="_blank" rel="noopener" href="' + gUrl + '">Google Takvim</a><a class="btn sm ghost" target="_blank" rel="noopener" href="' + oUrl + '">Outlook</a></div></div>';
+        '<p class="kicker"><span class="dot"></span>' + T('Talebiniz alındı', 'Request received') + '</p><h3 class="h3" style="margin:12px 0 10px">' + trTarih(v.tarih) + ' ' + GUNLER[d.getDay()] + ', ' + v.saat + '</h3>' +
+        '<p class="muted">' + esc(v.tip) + ' · ' + v.sureDakika + T(' dakika. Onay ve takvim daveti <b style="color:var(--ink)">' + esc(v.eposta) + '</b> adresine gönderilecek. Ekibimiz gerekirse sizi arayarak saati teyit eder.', ' minutes. A confirmation and calendar invitation will be sent to <b style="color:var(--ink)">' + esc(v.eposta) + '</b>. Our team may call you to confirm the time.') + (oniz ? onizNot : '') + '</p>' +
+        '<div class="acts"><a class="btn sm" href="' + icsUrl + '" download="kaierda-toplanti.ics">' + CAL + T('Takvime ekle (.ics)', 'Add to calendar (.ics)') + '</a><a class="btn sm ghost" target="_blank" rel="noopener" href="' + gUrl + '">' + T('Google Takvim', 'Google Calendar') + '</a><a class="btn sm ghost" target="_blank" rel="noopener" href="' + oUrl + '">Outlook</a></div></div>';
       $('.book .r', document).scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
   }

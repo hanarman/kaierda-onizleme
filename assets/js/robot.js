@@ -454,7 +454,7 @@
     set('len', Math.round(this.len * 2.2) + ' mm');
     H.setAttribute('data-arc', this.arc ? '1' : '0');
     H.setAttribute('data-mode', this.prog ? 'auto' : 'manual');
-    function set(k, v) { var el = H.querySelector('[data-k="' + k + '"]'); if (el && el.textContent !== v) el.textContent = String(v).replace('.', ','); }
+    function set(k, v) { var el = H.querySelector('[data-k="' + k + '"]'); if (el) { v = document.documentElement.lang === 'en' ? String(v) : String(v).replace('.', ','); if (el.textContent !== v) el.textContent = v; } }
   };
 
   P.loop = function (now) {
