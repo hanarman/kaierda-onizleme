@@ -8,14 +8,15 @@ window.KAIERDA_AYAR = {
   // --- Form uç noktası -------------------------------------------------
   // İletişim formu, bülten kaydı ve toplantı talepleri bu adrese JSON olarak
   // gönderilir (alan "tur": "iletisim" | "bulten" | "toplanti").
-  // Google Workspace kullanıyorsanız entegrasyon/google-apps-script.gs dosyasını
-  // yayınlayıp aldığınız "Web uygulaması" adresini buraya yapıştırın.
+  // Varsayılan: sitenin kendi sunucusundaki api/talep.php (info@kaierda.com.tr'ye gönderir).
   // Boş bırakılırsa site önizleme modunda çalışır (gönderim yapılmaz).
-  endpoint: '',
+  endpoint: 'api/talep.php',
 
-  // Dolu takvim saatlerini okumak için (isteğe bağlı). Apps Script kullanıyorsanız
-  // yukarıdaki adresin aynısını yazın; boşsa tüm mesai saatleri müsait görünür.
-  musaitlikEndpoint: '',
+  // Alınmış toplantı saatlerini okur; bu saatler sitede seçilemez.
+  musaitlikEndpoint: 'api/talep.php',
+
+  // Bu alan adlarında (ör. GitHub önizlemesi) PHP çalışmadığı için formlar önizleme modunda kalır.
+  onizlemeAlanlari: ['github.io'],
 
   // --- Toplantı planlayıcı --------------------------------------------
   toplanti: {

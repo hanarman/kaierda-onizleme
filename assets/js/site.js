@@ -82,12 +82,13 @@
   /* ---------- Gönderim ---------- */
   function gonder(veri) {
     veri.kaynak = location.href; veri.zaman = new Date().toISOString();
-    if (!AYAR.endpoint) {
+    var oniz = !AYAR.endpoint || (AYAR.onizlemeAlanlari || []).some(function (a) { return location.hostname.slice(-a.length) === a; }) || location.protocol === 'file:';
+    if (oniz) {
       if (window.console) console.info('[Kaierda] Önizleme modu – gönderilecek veri:', veri);
       return new Promise(function (res) { setTimeout(function () { res({ ok: true, onizleme: true }); }, 700); });
     }
     return fetch(AYAR.endpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(veri) })
-      .then(function (r) { return r.text().then(function (t) { var j = {}; try { j = JSON.parse(t); } catch (_) {} if (!r.ok || j.ok === false) throw new Error(j.hata || 'Gönderilemedi'); return { ok: true, sonuc: j }; }); });
+      .then(function (r) { return r.text().then(function (t) { var j = {}; try { j = JSON.parse(t); } catch (_) {} if (!r.ok || j.ok !== true) { var e = new Error(j.hata || 'Gönderilemedi'); e.kod = r.status; e.hata = j.hata; throw e; } return { ok: true, sonuc: j }; }); });
   }
   function formVeri(f) { var o = {}; $$('input, select, textarea', f).forEach(function (el) { if (!el.name) return; if (el.type === 'checkbox') o[el.name] = el.checked; else if (el.type === 'radio') { if (el.checked) o[el.name] = el.value; } else o[el.name] = el.value.trim(); }); return o; }
   function mesaj(el, tur, html) { el.className = 'fmsg ' + tur; el.innerHTML = html; }
@@ -153,7 +154,8 @@
       $$('.prod', grid).forEach(function (p) { p.hidden = !(k === 'tumu' || p.getAttribute('data-kat') === k); });
     }
     tabs.forEach(function (t) { t.addEventListener('click', function () { filt(t.getAttribute('data-k')); history.replaceState(null, '', t.getAttribute('data-k') === 'tumu' ? location.pathname : '#' + t.getAttribute('data-k')); }); });
-    var h = location.hash.slice(1); if (KATAD[h]) filt(h); else if (h && URUN.some(function (u) { return u.id === h; })) { filt('tumu'); setTimeout(function () { openProd(h); }, 200); } else filt('tumu');
+    function hashUygula() { var h = location.hash.slice(1); if (KATAD[h]) { closeDlg(); filt(h); } else if (h && URUN.some(function (u) { return u.id === h; })) { filt('tumu'); setTimeout(function () { openProd(h); }, 120); } else filt('tumu'); }
+    hashUygula(); window.addEventListener('hashchange', hashUygula);
     $$('.prod', grid).forEach(function (p) {
       p.addEventListener('click', function () { openProd(p.getAttribute('data-id')); });
       p.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openProd(p.getAttribute('data-id')); } });
@@ -249,10 +251,13 @@
       if (!secGun || !secSaat) { mesaj(m, 'err', 'Lütfen takvimden gün ve saat seçin.'); sumEl.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
       if (!bf.checkValidity()) { bf.reportValidity(); return; }
       if (bf.website && bf.website.value) return;
-      var veri = formVeri(bf); veri.tur = 'toplanti'; veri.tip = turAd(); veri.tarih = secGun; veri.saat = secSaat; veri.sureDakika = T.sureDakika || 45; veri.saatDilimi = 'Europe/Istanbul';
+      var veri = formVeri(bf); veri.tur = 'toplanti'; veri.tip = turAd(); veri.tipKod = ($('input[name=tip]:checked', bk) || {}).value || ''; veri.tarih = secGun; veri.saat = secSaat; veri.sureDakika = T.sureDakika || 45; veri.saatDilimi = 'Europe/Istanbul';
       btn.disabled = true; var eski = btn.innerHTML; btn.innerHTML = 'Gönderiliyor…';
       gonder(veri).then(function (r) { bitti(veri, r.onizleme); })
-        .catch(function () { mesaj(m, 'err', 'Talep gönderilemedi. Lütfen ' + esc(AYAR.telefon) + ' numarasını arayın ya da <a href="mailto:' + esc(AYAR.eposta) + '">' + esc(AYAR.eposta) + '</a> adresine yazın.'); })
+        .catch(function (er) {
+          if (er && er.kod === 409) { (dolu[secGun] = dolu[secGun] || []).push(secSaat); secSaat = null; cizSaat(); mesaj(m, 'err', esc(er.hata) + '.'); return; }
+          if (er && er.kod === 422 && er.hata) { mesaj(m, 'err', esc(er.hata) + '.'); return; }
+          mesaj(m, 'err', 'Talep gönderilemedi. Lütfen ' + esc(AYAR.telefon) + ' numarasını arayın ya da <a href="mailto:' + esc(AYAR.eposta) + '">' + esc(AYAR.eposta) + '</a> adresine yazın.'); })
         .then(function () { btn.disabled = false; btn.innerHTML = eski; });
     });
     function bitti(v, oniz) {
