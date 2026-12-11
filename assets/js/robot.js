@@ -129,15 +129,27 @@
     return { E: E, W: W, a1: a1, a2: a2, at: d.a, tip: { x: W.x + d.x * LT, y: W.y + d.y * LT } };
   };
 
-  // ---- Otomatik program: üç dikiş, salınımlı ----
+  // ---- Otomatik program: doğrusal ve dairesel dikişler, sabit hızda pürüzsüz yol ----
+  // Dikiş yolları levha koordinatında (u: 0–1 → 1200 mm, v: 0–1 → 600 mm)
+  var SEAMS = [
+    { tip: 'lin', a: [0.08, 0.2], b: [0.9, 0.2] },
+    { tip: 'circ', c: [0.3, 0.62], r: 150 },          // Ø300 mm dairesel dikiş
+    { tip: 'lin', a: [0.56, 0.5], b: [0.9, 0.82] }    // eğik doğrusal dikiş
+  ];
+  function seamUV(sm, f) {
+    if (sm.tip === 'lin') return [sm.a[0] + (sm.b[0] - sm.a[0]) * f, sm.a[1] + (sm.b[1] - sm.a[1]) * f];
+    var ang = -Math.PI / 2 + f * Math.PI * 2 * 1.04;  // %4 bindirmeyle kapanan daire
+    return [sm.c[0] + Math.cos(ang) * sm.r / 1200, sm.c[1] + Math.sin(ang) * sm.r / 600];
+  }
+  function seamAt(sm, f) { var q = seamUV(sm, f); return plateAt(q[0], q[1]); }
+  function seamLen(sm) { var L = 0, p = seamAt(sm, 0); for (var k = 1; k <= 120; k++) { var n = seamAt(sm, k / 120); L += Math.hypot(n.x - p.x, n.y - p.y); p = n; } return L; }
   P.makeProgram = function () {
-    var seams = [0.26, 0.52, 0.78], steps = [];
-    var home = plateAt(0.9, 0.5);
-    seams.forEach(function (v, i) {
-      var a = plateAt(0.1, v), b = plateAt(0.88, v);
+    var steps = [], home = plateAt(0.9, 0.5);
+    SEAMS.forEach(function (sm) {
+      var a = seamAt(sm, 0), b = seamAt(sm, 1);
       steps.push({ to: { x: a.x, y: a.y + 46 }, arc: false, sp: 700 });
       steps.push({ to: a, arc: false, sp: 300 });
-      steps.push({ to: b, arc: true, sp: 150, weave: true, v: v });
+      steps.push({ seam: sm, L: seamLen(sm), f: 0, arc: true, sp: 120 });
       steps.push({ to: { x: b.x, y: b.y + 46 }, arc: false, sp: 300 });
     });
     steps.push({ to: { x: home.x, y: home.y + 70 }, arc: false, sp: 600 });
@@ -156,16 +168,20 @@
       if (st.wait) {
         this.prog.w += dt; want = this.goal;
         if (this.prog.w > st.wait) { if (st.clearAfter) this.fadeOut = 1; this.prog.i = 0; this.prog.w = 0; }
+      } else if (st.seam) {
+        // yol üzerinde sabit hızla ilerle: salınım yok, dikiş pürüzsüz
+        st.f = Math.min(1, st.f + st.sp * dt / st.L);
+        want = seamAt(st.seam, st.f); maxV = 1e6; arcWant = true; this.weave = 0; this.smooth = true;
+        if (st.f >= 1) { st.f = 0; this.prog.i = (this.prog.i + 1) % this.prog.steps.length; }
       } else {
-        want = st.to; maxV = st.sp; arcWant = st.arc;
+        want = st.to; maxV = st.sp; arcWant = st.arc; this.weave = 0; this.smooth = false;
         var dx = st.to.x - this.goal.x, dy = st.to.y - this.goal.y;
         if (Math.hypot(dx, dy) < 1.5) { this.prog.i = (this.prog.i + 1) % this.prog.steps.length; }
-        if (st.weave && arcWant) this.weave = Math.sin(this.t * 38) * 2.4; else this.weave = 0;
       }
     } else if (this.pointer) {
       var g = plateUV(this.pointer.x, this.pointer.y);
       want = plateAt(clamp(g.u, 0.03, 0.97), clamp(g.v, 0.08, 0.92));
-      arcWant = this.down; maxV = this.down ? 230 : 1100; this.weave = 0;
+      arcWant = this.down; maxV = this.down ? 230 : 1100; this.weave = 0; this.smooth = false;
     } else {
       want = this.goal; arcWant = false;
     }
@@ -173,7 +189,7 @@
     var gx = want.x - this.goal.x, gy = want.y - this.goal.y, gd = Math.hypot(gx, gy), mv = maxV * dt;
     if (gd > mv && gd > 1e-6) { this.goal.x += gx / gd * mv; this.goal.y += gy / gd * mv; } else { this.goal.x = want.x; this.goal.y = want.y; }
     // yumuşatılmış TCP
-    var k = 1 - Math.exp(-dt * 14);
+    var k = this.smooth && this.prog ? 1 : 1 - Math.exp(-dt * 14);
     var wv = this.weave || 0;
     var tgt = { x: this.goal.x + wv * 0.35, y: this.goal.y + wv };
     this.tip.x += (tgt.x - this.tip.x) * k; this.tip.y += (tgt.y - this.tip.y) * k;
@@ -187,9 +203,12 @@
     if (this.arc) {
       var tp = this.pose.tip, lb = this.beads[this.beads.length - 1];
       var dd = lb ? Math.hypot(tp.x - lb.x, tp.y - lb.y) : 99;
-      if (!lb || dd > 1.6 || (this.t - lb.b) > 0.12) {
+      if (!lb || dd > 1.1 || (this.t - lb.b) > 0.12) {
         if (lb && dd < 40 && !lb.end) this.len += dd;
-        this.beads.push({ x: tp.x, y: tp.y, b: this.t, r: 4.2 + Math.random() * 0.5 });
+        // ara noktalarla boşluksuz, sabit genişlikte dikiş
+        var nIns = lb && !lb.end && dd > 2.2 && dd < 40 ? Math.floor(dd / 1.1) : 0;
+        for (var z = 1; z < nIns; z++) this.beads.push({ x: lb.x + (tp.x - lb.x) * z / nIns, y: lb.y + (tp.y - lb.y) * z / nIns, b: this.t, r: 4.4 });
+        this.beads.push({ x: tp.x, y: tp.y, b: this.t, r: 4.4 });
         if (this.beads.length > 5000) this.beads.splice(0, 400);
       }
       // kıvılcım
@@ -306,9 +325,12 @@
     x.restore();
     // programlı dikiş çizgileri
     x.save(); x.setLineDash([6, 6]); x.strokeStyle = 'rgba(255,255,255,0.28)'; x.lineWidth = 1;
-    [0.26, 0.52, 0.78].forEach(function (v, i) {
-      var p0 = plateAt(0.1, v), p1 = plateAt(0.88, v);
-      x.beginPath(); x.moveTo(this.X(p0.x), this.Y(p0.y)); x.lineTo(this.X(p1.x), this.Y(p1.y)); x.stroke();
+    SEAMS.forEach(function (sm, i) {
+      x.beginPath();
+      var n = sm.tip === 'lin' ? 1 : 96;
+      for (var k = 0; k <= n; k++) { var q = seamAt(sm, sm.tip === 'lin' ? k : k / n / 1.04); if (k) x.lineTo(this.X(q.x), this.Y(q.y)); else x.moveTo(this.X(q.x), this.Y(q.y)); }
+      x.stroke();
+      var p0 = seamAt(sm, 0);
       x.setLineDash([]); x.fillStyle = 'rgba(255,255,255,0.5)'; x.font = '700 ' + Math.max(9, 11 * s * 1.25) + 'px KMono, monospace';
       x.fillText('0' + (i + 1), this.X(p0.x) - 26 * s, this.Y(p0.y) + 4 * s); x.setLineDash([6, 6]);
     }, this);
@@ -447,8 +469,8 @@
     function f(v) { v = nz(v); var s = (v >= 0 ? '+' : '−') + Math.abs(v).toFixed(1); return s.padStart(6, ' ') + '°'; }
     var a1 = (g.v - 0.5) * 38, a2 = 90 - p.a1 * 180 / Math.PI, a3 = (p.a2 - p.a1) * 180 / Math.PI, a5 = (p.at - p.a2) * 180 / Math.PI;
     var H = this.hud;
-    set('a1', f(a1)); set('a2', f(a2)); set('a3', f(a3)); set('a5', f(a5));
-    set('x', Math.round(clamp(g.u, 0, 1) * 1200) + ' mm'); set('y', Math.round(clamp(g.v, 0, 1) * 600) + ' mm');
+    var a4 = (clamp(g.u, 0, 1) - 0.5) * 22 - (g.v - 0.5) * 9, a6 = -a1 * 1.15 + (clamp(g.u, 0, 1) - 0.5) * 34;
+    set('a1', f(a1)); set('a2', f(a2)); set('a3', f(a3)); set('a4', f(a4)); set('a5', f(a5)); set('a6', f(a6));
     set('amp', this.arc ? Math.round(205 + Math.random() * 12) + ' A' : '0 A');
     set('volt', this.arc ? (21.6 + Math.random() * 0.8).toFixed(1) + ' V' : '0,0 V');
     set('len', Math.round(this.len * 2.2) + ' mm');

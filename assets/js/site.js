@@ -63,7 +63,7 @@
   var modal = $('#vmodal');
   function openVideo(src, poster, title) {
     if (!modal) return;
-    var v = $('video', modal); v.src = src; v.poster = poster || ''; v.setAttribute('aria-label', title || 'Video');
+    var v = $('video', modal); v.classList.remove('dikey'); v.onloadedmetadata = function () { v.classList.toggle('dikey', v.videoHeight > v.videoWidth); }; v.src = src; v.poster = poster || ''; v.setAttribute('aria-label', title || 'Video');
     modal.classList.add('on'); modal.setAttribute('aria-hidden', 'false'); $('.x', modal).focus();
     var p = v.play(); if (p && p.catch) p.catch(function () {});
   }
@@ -74,6 +74,29 @@
   });
   if (modal) { $('.x', modal).addEventListener('click', closeVideo); modal.addEventListener('click', function (e) { if (e.target === modal) closeVideo(); }); }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeVideo(); closeDlg(); } });
+
+  /* ---------- Uygulama videoları: filtre + daha fazla ---------- */
+  var vgal = $('[data-vgal]');
+  if (vgal) {
+    var vcards = $$('.vg', vgal), ilk = +vgal.getAttribute('data-ilk') || 9, acik = false, kat = 'tumu';
+    var mBtn = $('[data-vmore]'), mWrap = mBtn && mBtn.parentNode;
+    var vtabs = $$('.vfilt .tab');
+    function vgDraw() {
+      var eslesen = vcards.filter(function (c) { return kat === 'tumu' || c.getAttribute('data-cat') === kat; });
+      vcards.forEach(function (c) { c.hidden = true; });
+      eslesen.forEach(function (c, i) { c.hidden = !acik && i >= ilk; });
+      if (mWrap) { mWrap.hidden = acik || eslesen.length <= ilk; $('[data-vn]', mWrap).textContent = '(' + eslesen.length + ')'; }
+    }
+    vtabs.forEach(function (b) {
+      b.addEventListener('click', function () {
+        kat = b.getAttribute('data-k'); acik = false;
+        vtabs.forEach(function (x) { x.setAttribute('aria-selected', x === b ? 'true' : 'false'); });
+        vgDraw();
+      });
+    });
+    if (mBtn) mBtn.addEventListener('click', function () { acik = true; vgDraw(); });
+    vgDraw();
+  }
 
   /* ---------- Robot ---------- */
   var rc = $('#robot');
@@ -172,10 +195,13 @@
     lastFocus = document.activeElement;
     var ax = u.eksen ? '<table class="spec"><thead><tr><th>' + T('Eksen', 'Axis') + '</th><th>' + T('Hareket aralığı', 'Range of motion') + '</th><th>' + T('Maks. hız', 'Max. speed') + '</th></tr></thead><tbody>' + u.eksen.map(function (e, i) { return '<tr><td>A' + (i + 1) + '</td><td>' + esc(e[0]) + '</td><td>' + esc(e[1]) + '</td></tr>'; }).join('') + '</tbody></table>' : '';
     var tb = u.tablo ? '<table class="spec"><thead><tr><th>Model</th><th>' + T('Kapasite', 'Capacity') + '</th><th>' + T('Ağırlık', 'Weight') + '</th><th>' + T('Boyut (mm)', 'Size (mm)') + '</th></tr></thead><tbody>' + u.tablo.map(function (r) { return '<tr>' + r.map(function (c) { return '<td>' + esc(c) + '</td>'; }).join('') + '</tr>'; }).join('') + '</tbody></table>' : '';
-    $('.box', dlg).innerHTML = '<button class="x" aria-label="Kapat">×</button><div class="in">' +
+    var tbl2 = function (rows, h1, h2) { return '<table class="spec kv"><thead><tr><th>' + h1 + '</th><th>' + h2 + '</th></tr></thead><tbody>' + rows.map(function (r) { return '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</tbody></table>'; };
+    var oz = u.ozellik ? tbl2(u.ozellik, T('Teknik özellik', 'Specification'), T('Değer', 'Value')) : '';
+    var sc = u.secim ? tbl2(u.secim, T('Seçenek', 'Option'), T('Kullanım', 'Use')) : '';
+    $('.box', dlg).innerHTML = '<button class="x" aria-label="' + T('Kapat', 'Close') + '">×</button><div class="in">' +
       '<div class="media' + (u.dw ? '' : ' one') + '"><img src="' + KOK + 'assets/img/' + u.img + '.webp" alt="' + esc(u.ad) + '">' + (u.dw ? '<img class="dw" src="' + KOK + 'assets/img/' + u.dw + '.webp" alt="' + esc(u.ad) + T(' çalışma alanı teknik çizimi', ' work envelope drawing') + '">' : '') + '</div>' +
       '<div class="info"><p class="kicker"><span class="dot"></span>' + esc(u.aile) + '</p><h2 id="pdlgT">' + esc(u.ad) + '</h2><p>' + esc(u.ozet) + '</p>' +
-      '<div class="k3">' + u.k.map(function (k) { return '<div><b>' + esc(k[0]) + '</b><span>' + esc(k[1]) + '</span></div>'; }).join('') + '</div>' + ax + tb +
+      '<div class="k3">' + u.k.map(function (k) { return '<div><b>' + esc(k[0]) + '</b><span>' + esc(k[1]) + '</span></div>'; }).join('') + '</div>' + ax + tb + oz + sc +
       '<p class="note">' + esc(u.not || '') + '</p><div class="acts"><a class="btn" href="iletisim.html?urun=' + encodeURIComponent(u.ad) + '#toplanti">' + CAL + T('Bu ürün için toplantı planla', 'Book a meeting about this product') + '</a><a class="btn ghost" href="iletisim.html?urun=' + encodeURIComponent(u.ad) + '#form">' + T('Teklif iste', 'Request a quote') + '</a></div></div></div>';
     dlg.classList.add('on'); dlg.setAttribute('aria-hidden', 'false');
     $('.x', dlg).addEventListener('click', closeDlg); $('.x', dlg).focus();
@@ -278,7 +304,7 @@
       }
       var metin = kesin
         ? T(' dakika. Toplantınız kesinleşti; takvim daveti <b style="color:var(--ink)">' + esc(v.eposta) + '</b> adresine gönderildi.', ' minutes. Your meeting is confirmed; the calendar invitation has been sent to <b style="color:var(--ink)">' + esc(v.eposta) + '</b>.')
-        : T(' dakika. Ekibimiz uygunluğu kontrol edip onayladığında takvim daveti <b style="color:var(--ink)">' + esc(v.eposta) + '</b> adresine gelecek. Saat değişikliği gerekirse sizi arayacağız.', ' minutes. Once our team checks availability and confirms, the calendar invitation will arrive at <b style="color:var(--ink)">' + esc(v.eposta) + '</b>. If the time needs to change, we will call you.');
+        : T(' dakika. Ekibimiz uygunluğu kontrol edip onayladığında takvim daveti <b style="color:var(--ink)">' + esc(v.eposta) + '</b> adresine gelecek. Randevu planında herhangi bir değişiklik olması durumunda tarafınıza bilgi verilecektir.', ' minutes. Once our team checks availability and confirms, the calendar invitation will arrive at <b style="color:var(--ink)">' + esc(v.eposta) + '</b>. If there is any change to the meeting plan, we will let you know.');
       $('.book .r', document).innerHTML = '<div class="bdone"><div class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' +
         '<p class="kicker"><span class="dot"></span>' + (kesin ? T('Toplantı onaylandı', 'Meeting confirmed') : T('Talebiniz alındı · onay bekliyor', 'Request received · pending confirmation')) + '</p><h3 class="h3" style="margin:12px 0 10px">' + trTarih(v.tarih) + ' ' + GUNLER[d.getDay()] + ', ' + v.saat + '</h3>' +
         '<p class="muted">' + esc(v.tip) + ' · ' + v.sureDakika + metin + (oniz ? onizNot : '') + '</p>' + acts + '</div>';
