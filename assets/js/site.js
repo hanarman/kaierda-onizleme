@@ -258,31 +258,30 @@
       if (bf.website && bf.website.value) return;
       var veri = formVeri(bf); veri.tur = 'toplanti'; veri.tip = turAd(); veri.tipKod = ($('input[name=tip]:checked', bk) || {}).value || ''; veri.tarih = secGun; veri.saat = secSaat; veri.sureDakika = TP.sureDakika || 45; veri.saatDilimi = 'Europe/Istanbul';
       btn.disabled = true; var eski = btn.innerHTML; btn.innerHTML = T('Gönderiliyor…', 'Sending…');
-      gonder(veri).then(function (r) { bitti(veri, r.onizleme); })
+      gonder(veri).then(function (r) { bitti(veri, r.onizleme, ((r.sonuc || {}).durum) === 'onaylandi'); })
         .catch(function (er) {
           if (er && er.kod === 409) { (dolu[secGun] = dolu[secGun] || []).push(secSaat); secSaat = null; cizSaat(); mesaj(m, 'err', esc(er.hata) + '.'); return; }
           if (er && er.kod === 422 && er.hata) { mesaj(m, 'err', esc(er.hata) + '.'); return; }
           mesaj(m, 'err', T('Talep gönderilemedi. Lütfen ' + esc(AYAR.telefon) + ' numarasını arayın ya da <a href="mailto:' + esc(AYAR.eposta) + '">' + esc(AYAR.eposta) + '</a> adresine yazın.', 'The request could not be sent. Please call ' + esc(telIntl(AYAR.telefon)) + ' or email <a href="mailto:' + esc(AYAR.eposta) + '">' + esc(AYAR.eposta) + '</a>.')); })
         .then(function () { btn.disabled = false; btn.innerHTML = eski; });
     });
-    function bitti(v, oniz) {
-      var p = v.tarih.split('-'), q = v.saat.split(':');
-      // Türkiye UTC+3 (yaz saati uygulanmıyor)
-      var bas = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], +q[0] - 3, +q[1])), bit = new Date(bas.getTime() + v.sureDakika * 60e3);
-      function z(d) { return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); }
-      var baslik = 'Kaierda Türkiye · ' + v.tip, yer = v.tipKod === 'online' ? T('Online (bağlantı e-postayla iletilecek)', 'Online (link to follow by email)') : (v.tipKod === 'demo' ? AYAR.adres : (v.firma || T('Firma adresi', 'Company address')));
-      var aciklama = T('Konu: ', 'Topic: ') + (v.ilgi || T('Genel görüşme', 'General meeting')) + T('\\nİletişim: ', '\\nContact: ') + AYAR.telefon + ' · ' + AYAR.mobil + ' · ' + AYAR.eposta;
-      var ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Kaierda Turkiye//Toplanti//TR', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH', 'BEGIN:VEVENT',
-        'UID:' + Date.now() + '@kaierda.com.tr', 'DTSTAMP:' + z(new Date()), 'DTSTART:' + z(bas), 'DTEND:' + z(bit), 'SUMMARY:' + baslik, 'LOCATION:' + yer.replace(/,/g, '\\,'),
-        'DESCRIPTION:' + aciklama, 'ORGANIZER;CN=Kaierda Türkiye:mailto:' + AYAR.eposta, 'STATUS:TENTATIVE', 'BEGIN:VALARM', 'TRIGGER:-PT30M', 'ACTION:DISPLAY', 'DESCRIPTION:' + T('Kaierda görüşmesi', 'Kaierda meeting'), 'END:VALARM', 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-      var icsUrl = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
-      var gUrl = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(baslik) + '&dates=' + z(bas) + '/' + z(bit) + '&details=' + encodeURIComponent(aciklama.replace(/\\n/g, '\n')) + '&location=' + encodeURIComponent(yer) + '&ctz=Europe/Istanbul';
-      var oUrl = 'https://outlook.office.com/calendar/0/deeplink/compose?subject=' + encodeURIComponent(baslik) + '&startdt=' + bas.toISOString() + '&enddt=' + bit.toISOString() + '&body=' + encodeURIComponent(aciklama.replace(/\\n/g, '\n')) + '&location=' + encodeURIComponent(yer);
-      var d = new Date(+p[0], +p[1] - 1, +p[2]);
+    function bitti(v, oniz, kesin) {
+      var p = v.tarih.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2]), acts = '';
+      if (kesin) {
+        // Otomatik onay açıksa: davet zaten e-postada; ayrıca takvime ekleme kısayolları
+        var q = v.saat.split(':'), bas = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2], +q[0] - 3, +q[1])), bit = new Date(bas.getTime() + v.sureDakika * 60e3);
+        var z = function (x) { return x.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, ''); };
+        var baslik = 'Kaierda Türkiye · ' + v.tip, yer = v.tipKod === 'online' ? T('Online (bağlantı e-postayla iletilecek)', 'Online (link to follow by email)') : (v.tipKod === 'demo' ? AYAR.adres : (v.firma || ''));
+        var gUrl = 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(baslik) + '&dates=' + z(bas) + '/' + z(bit) + '&location=' + encodeURIComponent(yer) + '&ctz=Europe/Istanbul';
+        var oUrl = 'https://outlook.office.com/calendar/0/deeplink/compose?subject=' + encodeURIComponent(baslik) + '&startdt=' + bas.toISOString() + '&enddt=' + bit.toISOString() + '&location=' + encodeURIComponent(yer);
+        acts = '<div class="acts"><a class="btn sm ghost" target="_blank" rel="noopener" href="' + gUrl + '">' + T('Google Takvim', 'Google Calendar') + '</a><a class="btn sm ghost" target="_blank" rel="noopener" href="' + oUrl + '">Outlook</a></div>';
+      }
+      var metin = kesin
+        ? T(' dakika. Toplantınız kesinleşti; takvim daveti <b style="color:var(--ink)">' + esc(v.eposta) + '</b> adresine gönderildi.', ' minutes. Your meeting is confirmed; the calendar invitation has been sent to <b style="color:var(--ink)">' + esc(v.eposta) + '</b>.')
+        : T(' dakika. Ekibimiz uygunluğu kontrol edip onayladığında takvim daveti <b style="color:var(--ink)">' + esc(v.eposta) + '</b> adresine gelecek. Saat değişikliği gerekirse sizi arayacağız.', ' minutes. Once our team checks availability and confirms, the calendar invitation will arrive at <b style="color:var(--ink)">' + esc(v.eposta) + '</b>. If the time needs to change, we will call you.');
       $('.book .r', document).innerHTML = '<div class="bdone"><div class="ok"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>' +
-        '<p class="kicker"><span class="dot"></span>' + T('Talebiniz alındı', 'Request received') + '</p><h3 class="h3" style="margin:12px 0 10px">' + trTarih(v.tarih) + ' ' + GUNLER[d.getDay()] + ', ' + v.saat + '</h3>' +
-        '<p class="muted">' + esc(v.tip) + ' · ' + v.sureDakika + T(' dakika. Onay ve takvim daveti <b style="color:var(--ink)">' + esc(v.eposta) + '</b> adresine gönderilecek. Ekibimiz gerekirse sizi arayarak saati teyit eder.', ' minutes. A confirmation and calendar invitation will be sent to <b style="color:var(--ink)">' + esc(v.eposta) + '</b>. Our team may call you to confirm the time.') + (oniz ? onizNot : '') + '</p>' +
-        '<div class="acts"><a class="btn sm" href="' + icsUrl + '" download="kaierda-toplanti.ics">' + CAL + T('Takvime ekle (.ics)', 'Add to calendar (.ics)') + '</a><a class="btn sm ghost" target="_blank" rel="noopener" href="' + gUrl + '">' + T('Google Takvim', 'Google Calendar') + '</a><a class="btn sm ghost" target="_blank" rel="noopener" href="' + oUrl + '">Outlook</a></div></div>';
+        '<p class="kicker"><span class="dot"></span>' + (kesin ? T('Toplantı onaylandı', 'Meeting confirmed') : T('Talebiniz alındı · onay bekliyor', 'Request received · pending confirmation')) + '</p><h3 class="h3" style="margin:12px 0 10px">' + trTarih(v.tarih) + ' ' + GUNLER[d.getDay()] + ', ' + v.saat + '</h3>' +
+        '<p class="muted">' + esc(v.tip) + ' · ' + v.sureDakika + metin + (oniz ? onizNot : '') + '</p>' + acts + '</div>';
       $('.book .r', document).scrollIntoView({ block: 'center', behavior: 'smooth' });
     }
   }
