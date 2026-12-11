@@ -734,10 +734,17 @@ html[lang=en] .hero h1.display { font-size: clamp(40px, 4.6vw, 68px); }
 .modal video.dikey { max-height: 88vh; max-width: min(520px, 100%); }
 
 /* HUD: A1–A6 kutusu uzadığı için dar masaüstlerinde kutular üst üste, sağdaki program düğmeleriyle çakışmaz */
-@media (min-width: 961px) and (max-width: 1600px) { .hud { flex-direction: column; gap: 8px; } .hud .box { min-width: 204px; padding: 10px 13px; } }
+@media (min-width: 961px) { .hud { flex-direction: column; gap: 8px; } .hud .box { min-width: 204px; padding: 10px 13px; } }
 /* Galeri kartlarında alt vizör köşeleri başlıkla çakışmasın */
 .vg > .vfc::before, .vg > .vfc::after { display: none; }
 .vg::before, .vg::after { width: 18px; height: 18px; left: 12px; top: 12px; }
 .vg::after { left: auto; right: 12px; }
 .vg .dur { right: 38px; top: 14px; }
 .vg .dk { left: 38px; top: 14px; }
+/* dar masaüstü (961–1279): HUD ve program düğmeleri yan yana sığsın */
+@media (min-width: 961px) and (max-width: 1279px) {
+  .hud { left: 20px; }
+  .hud .box { min-width: 182px; padding: 9px 11px; }
+  .stage-ctl { right: 20px; gap: 6px; }
+  .stage-ctl .chip { padding-left: 11px; padding-right: 11px; font-size: 10px; letter-spacing: .14em; }
+}
